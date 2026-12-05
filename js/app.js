@@ -65,6 +65,29 @@
     });
   }
 
+  function resolveItemPurchaseCost(item) {
+    if (!item) return 0;
+    if (item.mode === 'fixed') {
+      return Math.max(0, Calc.parseNum(item.fixedPrice));
+    }
+    if (item.mode === 'custom') {
+      return Calc.calcPurchaseTotals({
+        packAmount: item.packAmount,
+        packUnit: item.packUnit,
+        packPrice: item.packPrice,
+        packsBought: item.packsBought
+      }).totalPrice;
+    }
+    const prod = findProduct(item.productId);
+    if (!prod) return 0;
+    return Calc.calcPurchaseTotals({
+      packAmount: prod.packAmount,
+      packUnit: prod.packUnit,
+      packPrice: prod.packPrice,
+      packsBought: item.packsBought
+    }).totalPrice;
+  }
+
   function computeCakeSummary(cake) {
     return Calc.calcCakeSummary({
       baseItems: (cake.baseItems || []).map((it) => ({ cost: resolveItemCost(it) })),
@@ -212,23 +235,46 @@
         if (item.mode === 'custom') {
           const allUnits = ['г', 'кг', 'мл', 'л', 'шт'];
           const compatUnits = Calc.getCompatibleUnits(item.packUnit || 'г');
+          const pt = Calc.calcPurchaseTotals({
+            packAmount: item.packAmount,
+            packUnit: item.packUnit || 'г',
+            packPrice: item.packPrice,
+            packsBought: item.packsBought
+          });
+          const packHint =
+            pt.packs > 1
+              ? `Итого куплено: ${pt.totalAmount} ${pt.unit} на ${Calc.formatMoney(pt.totalPrice)}`
+              : '';
           return `
             <div class="item-row" data-list="${listKey}" data-idx="${idx}">
               <div class="item-row-top">
                 <input type="text" class="input" data-field="name" value="${escapeHtml(item.name || '')}" placeholder="Разовый продукт (напр. Фисташки)">
                 <button type="button" class="btn-icon" data-action="remove-item" aria-label="Удалить">×</button>
               </div>
-              <div class="item-submeta">Закупка (вес/кол-во, ед., цена ₽):</div>
-              <div class="item-row-custom-pack">
-                <input type="text" inputmode="decimal" class="input" data-field="packAmount" value="${escapeHtml(item.packAmount ?? '')}" placeholder="Куплено">
-                <select class="input" data-field="packUnit">${buildUnitOptions(allUnits, item.packUnit || 'г')}</select>
-                <input type="text" inputmode="decimal" class="input" data-field="packPrice" value="${escapeHtml(item.packPrice ?? '')}" placeholder="Цена ₽">
+              <div class="item-inline-group">
+                <span class="item-submeta">Закупка (1 пачка × кол-во пачек × цена пачки):</span>
+                <div class="item-row-pack-4">
+                  <input type="text" inputmode="decimal" class="input input-sm" data-field="packAmount" value="${escapeHtml(item.packAmount ?? '')}" placeholder="Вес">
+                  <select class="input input-sm" data-field="packUnit">${buildUnitOptions(allUnits, item.packUnit || 'г')}</select>
+                  <div class="input-suffix-wrap">
+                    <input type="text" inputmode="decimal" class="input input-sm" data-field="packsBought" value="${escapeHtml(item.packsBought ?? 1)}" aria-label="Сколько пачек куплено" placeholder="1">
+                    <span class="input-suffix">пач</span>
+                  </div>
+                  <div class="input-suffix-wrap">
+                    <input type="text" inputmode="decimal" class="input input-sm" data-field="packPrice" value="${escapeHtml(item.packPrice ?? '')}" placeholder="Цена">
+                    <span class="input-suffix">₽</span>
+                  </div>
+                </div>
+                <span class="pack-total-hint${packHint ? '' : ' hidden'}" data-role="pack-hint">${escapeHtml(packHint)}</span>
               </div>
-              <div class="item-row-bottom">
-                <input type="text" inputmode="decimal" class="input" data-field="usedAmount" value="${escapeHtml(item.usedAmount ?? '')}" placeholder="Потрачено">
-                <select class="input" data-field="usedUnit">${buildUnitOptions(compatUnits, item.usedUnit || compatUnits[0])}</select>
-                <span class="item-cost" data-role="row-cost">${costStr}</span>
-                <span></span>
+              <div class="item-inline-group">
+                <span class="item-submeta">В торт:</span>
+                <div class="item-row-bottom-all">
+                  <input type="text" inputmode="decimal" class="input input-sm" data-field="usedAmount" value="${escapeHtml(item.usedAmount ?? '')}" placeholder="Потрачено">
+                  <select class="input input-sm" data-field="usedUnit">${buildUnitOptions(compatUnits, item.usedUnit || compatUnits[0])}</select>
+                  <button type="button" class="btn-mini" data-action="use-all" title="Подставить весь купленный объём">Всё</button>
+                  <span class="item-cost" data-role="row-cost">${costStr}</span>
+                </div>
               </div>
             </div>
           `;
@@ -246,21 +292,37 @@
         const missingOption = isMissing
           ? '<option value="" disabled selected>⚠ Продукт удалён — выберите другой</option>'
           : '';
-        const packHtml = prod
-          ? `
+        let packHtml = '';
+        if (prod) {
+          const pt = Calc.calcPurchaseTotals({
+            packAmount: prod.packAmount,
+            packUnit: prod.packUnit,
+            packPrice: prod.packPrice,
+            packsBought: item.packsBought
+          });
+          const packHint =
+            pt.packs > 1
+              ? `Итого куплено: ${pt.totalAmount} ${pt.unit} на ${Calc.formatMoney(pt.totalPrice)}`
+              : '';
+          packHtml = `
             <div class="item-inline-group">
-              <span class="item-submeta">Закупка:</span>
-              <div class="item-row-pack">
-                <input type="text" inputmode="decimal" class="input input-sm" data-pfield="packAmount" value="${escapeHtml(prod.packAmount)}" aria-label="Куплено" placeholder="Вес">
+              <span class="item-submeta">Закупка (1 пачка × сколько пачек купил × цена 1 пачки):</span>
+              <div class="item-row-pack-4">
+                <input type="text" inputmode="decimal" class="input input-sm" data-pfield="packAmount" value="${escapeHtml(prod.packAmount)}" aria-label="Вес 1 пачки" placeholder="Вес">
                 <select class="input input-sm" data-pfield="packUnit" aria-label="Ед. закупки">${buildUnitOptions(allUnits, prod.packUnit)}</select>
                 <div class="input-suffix-wrap">
-                  <input type="text" inputmode="decimal" class="input input-sm" data-pfield="packPrice" value="${escapeHtml(prod.packPrice)}" aria-label="Цена закупки" placeholder="Цена">
+                  <input type="text" inputmode="decimal" class="input input-sm" data-field="packsBought" value="${escapeHtml(item.packsBought ?? 1)}" aria-label="Сколько пачек куплено" placeholder="1">
+                  <span class="input-suffix">пач</span>
+                </div>
+                <div class="input-suffix-wrap">
+                  <input type="text" inputmode="decimal" class="input input-sm" data-pfield="packPrice" value="${escapeHtml(prod.packPrice)}" aria-label="Цена 1 пачки" placeholder="Цена">
                   <span class="input-suffix">₽</span>
                 </div>
               </div>
+              <span class="pack-total-hint${packHint ? '' : ' hidden'}" data-role="pack-hint">${escapeHtml(packHint)}</span>
             </div>
-          `
-          : '';
+          `;
+        }
 
         return `
           <div class="item-row" data-list="${listKey}" data-idx="${idx}">
@@ -273,9 +335,10 @@
             ${packHtml}
             <div class="item-inline-group">
               <span class="item-submeta">В торт:</span>
-              <div class="item-row-bottom">
+              <div class="item-row-bottom-all">
                 <input type="text" inputmode="decimal" class="input input-sm" data-field="usedAmount" value="${escapeHtml(item.usedAmount ?? '')}" placeholder="Сколько потрачено">
                 <select class="input input-sm" data-field="usedUnit">${buildUnitOptions(compatUnits, displayUnit)}</select>
+                <button type="button" class="btn-mini" data-action="use-all" title="Подставить весь купленный объём">Всё</button>
                 <span class="item-cost" data-role="row-cost">${costStr}</span>
               </div>
             </div>
@@ -342,6 +405,13 @@
     $('sum-total-cost').textContent = Calc.formatMoney(s.totalCost);
     $('sum-rec-profit').textContent = Calc.formatMoney(s.recommendedProfit);
     $('sum-rec-margin').textContent = `${s.recommendedMarginPercent}%`;
+    const allItems = [
+      ...(currentCake.baseItems || []),
+      ...(currentCake.decorItems || []),
+      ...(currentCake.packagingItems || [])
+    ];
+    const purchaseTotal = allItems.reduce((acc, it) => acc + resolveItemPurchaseCost(it), 0);
+    $('sum-purchase-total').textContent = Calc.formatMoney(purchaseTotal);
     $('btn-copy-recommended').textContent = `Скопировать цену (${Calc.formatMoney(s.recommendedTotal)})`;
 
     const plPanel = $('pricelist-panel');
@@ -700,15 +770,49 @@
     });
 
     // Delegated item edits inside Calculator
+    function updateRowPackHint(row, item) {
+      const hintEl = row.querySelector('[data-role="pack-hint"]');
+      if (!hintEl) return;
+      let pt;
+      if (item.mode === 'custom') {
+        pt = Calc.calcPurchaseTotals({
+          packAmount: item.packAmount,
+          packUnit: item.packUnit || 'г',
+          packPrice: item.packPrice,
+          packsBought: item.packsBought
+        });
+      } else if (item.mode === 'catalog') {
+        const prod = findProduct(item.productId);
+        if (!prod) return;
+        pt = Calc.calcPurchaseTotals({
+          packAmount: prod.packAmount,
+          packUnit: prod.packUnit,
+          packPrice: prod.packPrice,
+          packsBought: item.packsBought
+        });
+      } else {
+        return;
+      }
+      if (pt.packs > 1) {
+        hintEl.textContent = `Итого куплено: ${pt.totalAmount} ${pt.unit} на ${Calc.formatMoney(pt.totalPrice)}`;
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.textContent = '';
+        hintEl.classList.add('hidden');
+      }
+    }
+
     function refreshAllVisibleRowCosts() {
       document.querySelectorAll('.calc-inputs .item-row').forEach((r) => {
         const lk = r.dataset.list;
         const i = Number(r.dataset.idx);
         const it = currentCake[lk] && currentCake[lk][i];
+        if (!it) return;
         const costEl = r.querySelector('[data-role="row-cost"]');
-        if (it && costEl) {
+        if (costEl) {
           costEl.textContent = Calc.formatMoney(resolveItemCost(it));
         }
+        updateRowPackHint(r, it);
       });
     }
 
@@ -752,6 +856,7 @@
       if (costEl) {
         costEl.textContent = Calc.formatMoney(resolveItemCost(item));
       }
+      updateRowPackHint(row, item);
       updateSummaryUI();
     });
 
@@ -809,6 +914,46 @@
     });
 
     calcInputs.addEventListener('click', (e) => {
+      const useAllBtn = e.target.closest('[data-action="use-all"]');
+      if (useAllBtn) {
+        const row = useAllBtn.closest('.item-row');
+        const listKey = row.dataset.list;
+        const idx = Number(row.dataset.idx);
+        const item = currentCake[listKey][idx];
+        if (!item) return;
+
+        let pt;
+        if (item.mode === 'custom') {
+          pt = Calc.calcPurchaseTotals({
+            packAmount: item.packAmount,
+            packUnit: item.packUnit || 'г',
+            packPrice: item.packPrice,
+            packsBought: item.packsBought
+          });
+        } else if (item.mode === 'catalog') {
+          const prod = findProduct(item.productId);
+          if (!prod) return;
+          pt = Calc.calcPurchaseTotals({
+            packAmount: prod.packAmount,
+            packUnit: prod.packUnit,
+            packPrice: prod.packPrice,
+            packsBought: item.packsBought
+          });
+        }
+        if (pt) {
+          item.usedAmount = pt.totalAmount;
+          item.usedUnit = pt.unit;
+          const usedInput = row.querySelector('[data-field="usedAmount"]');
+          const unitSel = row.querySelector('[data-field="usedUnit"]');
+          if (usedInput) usedInput.value = String(pt.totalAmount);
+          if (unitSel) unitSel.value = pt.unit;
+          const costEl = row.querySelector('[data-role="row-cost"]');
+          if (costEl) costEl.textContent = Calc.formatMoney(resolveItemCost(item));
+          updateSummaryUI();
+        }
+        return;
+      }
+
       const btn = e.target.closest('[data-action="remove-item"]');
       if (!btn) return;
       const row = btn.closest('.item-row');

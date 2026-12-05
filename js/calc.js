@@ -75,6 +75,20 @@
     };
   }
 
+  function calcPurchaseTotals(item) {
+    if (!item) return { packs: 1, totalAmount: 0, totalPrice: 0, unit: 'г' };
+    const rawPacks = parseNum(item.packsBought);
+    const packs = rawPacks > 0 ? round2(rawPacks) : 1;
+    const packAmount = Math.max(0, parseNum(item.packAmount));
+    const packPrice = Math.max(0, parseNum(item.packPrice));
+    return {
+      packs,
+      totalAmount: round2(packAmount * packs),
+      totalPrice: round2(packPrice * packs),
+      unit: item.packUnit || 'г'
+    };
+  }
+
   function calcIngredientCost(item) {
     if (!item) return 0;
     const pack = toBaseUnit(item.packAmount, item.packUnit);
@@ -247,6 +261,7 @@
     areUnitsCompatible,
     getCompatibleUnits,
     calcNormalizedUnitPrice,
+    calcPurchaseTotals,
     calcIngredientCost,
     roundPrice,
     calcCakeSummary,

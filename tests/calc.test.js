@@ -61,6 +61,21 @@ test('calcNormalizedUnitPrice returns price per 100g, 100ml, or 1 pc', () => {
   assert.deepEqual(Calc.calcNormalizedUnitPrice(0, 'г', 100), { price: 0, label: '₽ / 100 г' });
 });
 
+test('calcPurchaseTotals multiplies pack amount and pack price by packsBought', () => {
+  assert.deepEqual(
+    Calc.calcPurchaseTotals({ packAmount: 10, packUnit: 'шт', packPrice: 80, packsBought: 2 }),
+    { packs: 2, totalAmount: 20, totalPrice: 160, unit: 'шт' }
+  );
+  assert.deepEqual(
+    Calc.calcPurchaseTotals({ packAmount: 500, packUnit: 'мл', packPrice: 440, packsBought: '' }),
+    { packs: 1, totalAmount: 500, totalPrice: 440, unit: 'мл' }
+  );
+  assert.deepEqual(
+    Calc.calcPurchaseTotals({ packAmount: 180, packUnit: 'г', packPrice: 230, packsBought: 0 }),
+    { packs: 1, totalAmount: 180, totalPrice: 230, unit: 'г' }
+  );
+});
+
 test('roundPrice rounds to step and never rounds below minValue', () => {
   assert.equal(Calc.roundPrice(1230, 50), 1250);
   assert.equal(Calc.roundPrice(1220, 50), 1200);
