@@ -18,18 +18,18 @@
   ];
 
   const INITIAL_PRODUCTS = [
-    { id: 'prod-flour', name: 'Мука пшеничная', category: 'База', packAmount: 1, packUnit: 'кг', packPrice: 85, isApprox: true },
-    { id: 'prod-sugar', name: 'Сахар', category: 'База', packAmount: 1, packUnit: 'кг', packPrice: 80, isApprox: true },
-    { id: 'prod-powder-sugar', name: 'Сахарная пудра', category: 'База', packAmount: 500, packUnit: 'г', packPrice: 95, isApprox: true },
-    { id: 'prod-eggs', name: 'Яйца С1', category: 'База', packAmount: 10, packUnit: 'шт', packPrice: 135, isApprox: true },
+    { id: 'prod-flour', name: 'Мука пшеничная', category: 'База', packAmount: 2, packUnit: 'кг', packPrice: 97, isApprox: true },
+    { id: 'prod-sugar', name: 'Сахар', category: 'База', packAmount: 1, packUnit: 'кг', packPrice: 70, isApprox: true },
+    { id: 'prod-powder-sugar', name: 'Сахарная пудра', category: 'База', packAmount: 250, packUnit: 'г', packPrice: 80, isApprox: true },
+    { id: 'prod-eggs', name: 'Яйца С1', category: 'База', packAmount: 10, packUnit: 'шт', packPrice: 67, isApprox: true },
     { id: 'prod-oil', name: 'Масло растительное', category: 'База', packAmount: 1, packUnit: 'л', packPrice: 150, isApprox: true },
-    { id: 'prod-honey', name: 'Мёд', category: 'База', packAmount: 500, packUnit: 'г', packPrice: 320, isApprox: true },
+    { id: 'prod-honey', name: 'Мёд', category: 'База', packAmount: 250, packUnit: 'г', packPrice: 170, isApprox: true },
     { id: 'prod-red-dye', name: 'Краситель красный гелевый', category: 'База', packAmount: 100, packUnit: 'г', packPrice: 260, isApprox: true },
 
-    { id: 'prod-butter', name: 'Сливочное масло 82,5%', category: 'Молочка', packAmount: 180, packUnit: 'г', packPrice: 230, isApprox: true },
-    { id: 'prod-cream33', name: 'Сливки 33%', category: 'Молочка', packAmount: 500, packUnit: 'мл', packPrice: 440, isApprox: true },
-    { id: 'prod-cream-cheese', name: 'Творожный сыр', category: 'Молочка', packAmount: 400, packUnit: 'г', packPrice: 390, isApprox: true },
-    { id: 'prod-sour-cream', name: 'Сметана 20%', category: 'Молочка', packAmount: 300, packUnit: 'г', packPrice: 120, isApprox: true },
+    { id: 'prod-butter', name: 'Сливочное масло 82,5%', category: 'Молочка', packAmount: 180, packUnit: 'г', packPrice: 210, isApprox: true },
+    { id: 'prod-cream33', name: 'Сливки 33%', category: 'Молочка', packAmount: 1000, packUnit: 'мл', packPrice: 495, isApprox: true },
+    { id: 'prod-cream-cheese', name: 'Творожный сыр', category: 'Молочка', packAmount: 1000, packUnit: 'г', packPrice: 747, isApprox: true },
+    { id: 'prod-sour-cream', name: 'Сметана 20%', category: 'Молочка', packAmount: 300, packUnit: 'г', packPrice: 100, isApprox: true },
     { id: 'prod-milk', name: 'Молоко', category: 'Молочка', packAmount: 1, packUnit: 'л', packPrice: 95, isApprox: true },
     { id: 'prod-kefir', name: 'Кефир', category: 'Молочка', packAmount: 900, packUnit: 'мл', packPrice: 110, isApprox: true },
     { id: 'prod-boiled-cond', name: 'Варёная сгущёнка', category: 'Молочка', packAmount: 380, packUnit: 'г', packPrice: 175, isApprox: true },
@@ -40,7 +40,7 @@
     { id: 'prod-cherry', name: 'Вишня без косточки (начинка)', category: 'Начинки и ягоды', packAmount: 500, packUnit: 'г', packPrice: 310, isApprox: true },
 
     { id: 'prod-cocoa', name: 'Какао-порошок алкализованный', category: 'Шоколад и орехи', packAmount: 200, packUnit: 'г', packPrice: 280, isApprox: true },
-    { id: 'prod-dark-choc', name: 'Тёмный шоколад', category: 'Шоколад и орехи', packAmount: 100, packUnit: 'г', packPrice: 160, isApprox: true },
+    { id: 'prod-dark-choc', name: 'Тёмный шоколад', category: 'Шоколад и орехи', packAmount: 100, packUnit: 'г', packPrice: 156, isApprox: true },
     { id: 'prod-nutella', name: 'Шоколадно-ореховая паста (Нутелла)', category: 'Шоколад и орехи', packAmount: 350, packUnit: 'г', packPrice: 460, isApprox: true },
 
     { id: 'prod-fresh-berries', name: 'Свежие ягоды для декора', category: 'Декор', packAmount: 250, packUnit: 'г', packPrice: 380, isApprox: true },
