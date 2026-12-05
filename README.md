@@ -30,6 +30,39 @@
 4. Нажмите **Save**. Через 1–2 минуты сайт откроется по постоянной ссылке `https://<ваш-логин>.github.io/<имя-репозитория>/`.
 5. Откройте эту ссылку на телефоне и нажмите «Добавить на экран «Домой»» — сайт будет открываться как обычное приложение.
 
+## Общая синхронизация между устройствами (бесплатно через Supabase)
+По умолчанию сайт сохраняет данные локально в браузере. Чтобы цены и рецепты автоматически обновлялись на всех устройствах (телефон мамы + компьютер):
+
+1. Зайдите на [supabase.com](https://supabase.com), создайте бесплатный аккаунт и нажмите **New project**.
+2. Откройте слева **SQL Editor → New query**, вставьте этот код и нажмите **Run**:
+   ```sql
+   create table if not exists public.tort_shared_state (
+     id text primary key,
+     data jsonb not null,
+     updated_at timestamptz default now()
+   );
+
+   alter table public.tort_shared_state enable row level security;
+
+   create policy "Allow shared access"
+     on public.tort_shared_state
+     for all
+     using (true)
+     with check (true);
+   ```
+3. Откройте слева **Project Settings → API** и скопируйте:
+   - **Project URL** (вида `https://xxxxx.supabase.co`)
+   - **anon public key**
+4. Вставьте их в файл `js/cloud-config.js`:
+   ```js
+   window.TortApp.CloudConfig = {
+     url: 'https://xxxxx.supabase.co',
+     anonKey: 'ВАШ_ANON_KEY',
+     workspaceId: 'main'
+   };
+   ```
+   После этого в шапке сайта появится зелёный значок **«☁ Синхронизировано»** — все правки цен и тортов будут автоматически сохраняться в общую базу и подгружаться на других устройствах.
+
 ## Запуск тестов (необязательно, для разработки)
 Требуется Node.js 18+:
 ```bash

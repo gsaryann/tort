@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  const { Calc, Presets, Storage } = window.TortApp;
+  const { Calc, Presets, Storage, CloudConfig } = window.TortApp;
 
   let appState = Storage.loadState();
   let activeTab = 'calc';
@@ -9,8 +9,66 @@
   let productSearchQuery = '';
   let currentCake = null;
   let toastTimer = null;
+  let cloudPushTimer = null;
+  const cloudEnabled = Storage.isCloudConfigured(CloudConfig);
 
   const $ = (id) => document.getElementById(id);
+
+  function setCloudBadge(mode, text) {
+    const el = $('cloud-status-btn');
+    if (!el) return;
+    el.className = `cloud-badge${mode ? ' ' + mode : ''}`;
+    el.textContent = text;
+  }
+
+  function persistState() {
+    Storage.saveState(appState);
+    if (!cloudEnabled) return;
+
+    setCloudBadge('syncing', '☁ Сохраняю...');
+    clearTimeout(cloudPushTimer);
+    cloudPushTimer = setTimeout(async () => {
+      const res = await Storage.pushCloudState(CloudConfig, appState);
+      if (res.ok) {
+        setCloudBadge('synced', '☁ Синхронизировано');
+      } else {
+        setCloudBadge('error', '⚠ Офлайн');
+      }
+    }, 600);
+  }
+
+  async function pullFromCloud(notifyUser) {
+    if (!cloudEnabled) {
+      if (notifyUser) {
+        showToast('Облако не подключено — настройте js/cloud-config.js (см. README)');
+      }
+      return;
+    }
+
+    setCloudBadge('syncing', '☁ Обновляю...');
+    const res = await Storage.fetchCloudState(CloudConfig);
+    if (res.ok) {
+      appState = res.state;
+      Storage.saveState(appState);
+      const keepId = currentCake && currentCake.id;
+      const exists = keepId && appState.cakes.some((c) => c.id === keepId);
+      loadCakeIntoCalc(exists ? keepId : appState.cakes[0] ? appState.cakes[0].id : '');
+      if (activeTab === 'products') renderProductsTab();
+      if (activeTab === 'cakes') renderCakesTab();
+      setCloudBadge('synced', '☁ Синхронизировано');
+      if (notifyUser) showToast('Данные обновлены из облака');
+    } else if (res.empty) {
+      // Первый запуск: заливаем стартовые данные в облако
+      const pushRes = await Storage.pushCloudState(CloudConfig, appState);
+      setCloudBadge(
+        pushRes.ok ? 'synced' : 'error',
+        pushRes.ok ? '☁ Синхронизировано' : '⚠ Офлайн'
+      );
+    } else {
+      setCloudBadge('error', '⚠ Нет связи');
+      if (notifyUser) showToast(res.error || 'Не удалось связаться с облаком');
+    }
+  }
 
   function escapeHtml(str) {
     return String(str || '')
@@ -496,7 +554,7 @@
       showToast(`Торт «${name}» сохранён в «Мои торты»`);
     }
 
-    Storage.saveState(appState);
+    persistState();
     renderCakeSelector();
   }
 
@@ -840,7 +898,7 @@
         if (!prod) return;
         prod[pfield] = Calc.parseNum(e.target.value);
         prod.isApprox = false;
-        Storage.saveState(appState);
+        persistState();
         updateCatalogOptionLabels(prod);
         refreshAllVisibleRowCosts();
         updateSummaryUI();
@@ -876,7 +934,7 @@
         const compat = Calc.getCompatibleUnits(prod.packUnit);
         Storage.syncProductUnitInCakes(appState.cakes, prod.id, compat[0], compat);
         Storage.syncProductUnitInCakes([currentCake], prod.id, compat[0], compat);
-        Storage.saveState(appState);
+        persistState();
         renderItemList('baseItems', 'base-items-list', ['База', 'Молочка', 'Начинки и ягоды', 'Шоколад и орехи']);
         renderItemList('decorItems', 'decor-items-list', ['Декор', 'Начинки и ягоды', 'Шоколад и орехи']);
         renderItemList('packagingItems', 'packaging-items-list', ['Упаковка']);
@@ -1047,7 +1105,7 @@
         isApprox: false
       });
 
-      Storage.saveState(appState);
+      persistState();
       e.target.reset();
       $('add-product-form').classList.add('hidden');
       renderProductsTab();
@@ -1076,7 +1134,7 @@
 
       prod[field] = field === 'packUnit' ? e.target.value : Calc.parseNum(e.target.value);
       prod.isApprox = false;
-      Storage.saveState(appState);
+      persistState();
 
       const norm = Calc.calcNormalizedUnitPrice(prod.packAmount, prod.packUnit, prod.packPrice);
       const upEl = card.querySelector('[data-role="unit-price"]');
@@ -1097,7 +1155,7 @@
       if (currentCake) {
         Storage.syncProductUnitInCakes([currentCake], prod.id, compat[0], compat);
       }
-      Storage.saveState(appState);
+      persistState();
       const norm = Calc.calcNormalizedUnitPrice(prod.packAmount, prod.packUnit, prod.packPrice);
       const upEl = card.querySelector('[data-role="unit-price"]');
       if (upEl) upEl.textContent = `${norm.price} ${norm.label}`;
@@ -1112,7 +1170,7 @@
       if (!window.confirm(`Удалить продукт «${prod.name}»?`)) return;
 
       appState.products = appState.products.filter((p) => p.id !== prod.id);
-      Storage.saveState(appState);
+      persistState();
       renderProductsTab();
       showToast(`Продукт «${prod.name}» удалён`);
     });
@@ -1142,13 +1200,13 @@
         copy.id = uid('cake');
         copy.name = `${cake.name} (копия)`;
         appState.cakes.push(copy);
-        Storage.saveState(appState);
+        persistState();
         renderCakesTab();
         showToast(`Создана копия «${copy.name}»`);
       } else if (action === 'delete-cake') {
         if (!window.confirm(`Удалить торт «${cake.name}»?`)) return;
         appState.cakes = appState.cakes.filter((c) => c.id !== cake.id);
-        Storage.saveState(appState);
+        persistState();
         if (currentCake && currentCake.id === cake.id) {
           currentCake.id = null;
         }
@@ -1192,7 +1250,7 @@
           return;
         }
         appState = res.state;
-        Storage.saveState(appState);
+        persistState();
         loadCakeIntoCalc(appState.cakes[0] ? appState.cakes[0].id : '');
         renderCakesTab();
         showToast('Резервная копия успешно загружена');
@@ -1209,15 +1267,30 @@
         return;
       }
       appState = Storage.resetState();
+      persistState();
       loadCakeIntoCalc(appState.cakes[0] ? appState.cakes[0].id : '');
       renderCakesTab();
       showToast('Данные сброшены к начальным');
+    });
+    $('cloud-status-btn').addEventListener('click', () => {
+      pullFromCloud(true);
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && cloudEnabled) {
+        pullFromCloud(false);
+      }
     });
   }
 
   function init() {
     bindEvents();
     loadCakeIntoCalc(appState.cakes[0] ? appState.cakes[0].id : '');
+    if (cloudEnabled) {
+      pullFromCloud(false);
+    } else {
+      setCloudBadge('', 'Локально');
+    }
   }
 
   document.addEventListener('DOMContentLoaded', init);

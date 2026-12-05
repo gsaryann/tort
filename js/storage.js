@@ -163,6 +163,117 @@
     return fresh;
   }
 
+  function isCloudConfigured(config) {
+    return Boolean(
+      config &&
+        typeof config.url === 'string' &&
+        config.url.trim().startsWith('http') &&
+        typeof config.anonKey === 'string' &&
+        config.anonKey.trim().length > 0
+    );
+  }
+
+  function cleanBaseUrl(url) {
+    return String(url || '').trim().replace(/\/+$/, '');
+  }
+
+  async function fetchCloudState(config, fetchImpl) {
+    if (!isCloudConfigured(config)) {
+      return { ok: false, error: 'Облако не настроено' };
+    }
+    const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!doFetch) {
+      return { ok: false, error: 'fetch недоступен' };
+    }
+
+    const baseUrl = cleanBaseUrl(config.url);
+    const workspaceId = encodeURIComponent(config.workspaceId || 'main');
+    const endpoint = `${baseUrl}/rest/v1/tort_shared_state?id=eq.${workspaceId}&select=id,data,updated_at`;
+
+    try {
+      const resp = await doFetch(endpoint, {
+        method: 'GET',
+        headers: {
+          apikey: config.anonKey.trim(),
+          Authorization: `Bearer ${config.anonKey.trim()}`,
+          Accept: 'application/json'
+        }
+      });
+
+      if (!resp.ok) {
+        return { ok: false, error: `Ошибка сервера (${resp.status})` };
+      }
+
+      const rows = await resp.json();
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return { ok: false, empty: true, error: 'В облаке пока нет данных' };
+      }
+
+      const data = rows[0] && rows[0].data;
+      if (!isValidStateObject(data)) {
+        return { ok: false, error: 'Некорректный формат данных в облаке' };
+      }
+
+      return {
+        ok: true,
+        updatedAt: rows[0].updated_at || null,
+        state: {
+          version: SCHEMA_VERSION,
+          products: data.products,
+          cakes: data.cakes
+        }
+      };
+    } catch (_) {
+      return { ok: false, error: 'Нет соединения с облаком' };
+    }
+  }
+
+  async function pushCloudState(config, state, fetchImpl) {
+    if (!isCloudConfigured(config)) {
+      return { ok: false, error: 'Облако не настроено' };
+    }
+    const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
+    if (!doFetch) {
+      return { ok: false, error: 'fetch недоступен' };
+    }
+
+    const baseUrl = cleanBaseUrl(config.url);
+    const workspaceId = String(config.workspaceId || 'main');
+    const endpoint = `${baseUrl}/rest/v1/tort_shared_state`;
+    const nowIso = new Date().toISOString();
+
+    const payload = {
+      id: workspaceId,
+      data: {
+        version: SCHEMA_VERSION,
+        products: Array.isArray(state.products) ? state.products : [],
+        cakes: Array.isArray(state.cakes) ? state.cakes : []
+      },
+      updated_at: nowIso
+    };
+
+    try {
+      const resp = await doFetch(endpoint, {
+        method: 'POST',
+        headers: {
+          apikey: config.anonKey.trim(),
+          Authorization: `Bearer ${config.anonKey.trim()}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates'
+        },
+        body: JSON.stringify(payload)
+      });
+
+      if (!resp.ok) {
+        return { ok: false, error: `Ошибка сохранения (${resp.status})` };
+      }
+
+      return { ok: true, updatedAt: nowIso };
+    } catch (_) {
+      return { ok: false, error: 'Нет соединения с облаком' };
+    }
+  }
+
   const Storage = {
     STORAGE_KEY,
     SCHEMA_VERSION,
@@ -171,7 +282,10 @@
     exportStateJson,
     parseImportedState,
     resetState,
-    syncProductUnitInCakes
+    syncProductUnitInCakes,
+    isCloudConfigured,
+    fetchCloudState,
+    pushCloudState
   };
 
   if (typeof module !== 'undefined' && module.exports) {

@@ -139,3 +139,62 @@ test('resetState restores initial 6 presets and starter products', () => {
   assert.ok(reset.products.length >= 15);
   assert.equal(Storage.loadState(mock).cakes.length, 6);
 });
+
+test('isCloudConfigured checks for valid Supabase URL and anonKey', () => {
+  assert.equal(Storage.isCloudConfigured(null), false);
+  assert.equal(Storage.isCloudConfigured({ url: '', anonKey: '' }), false);
+  assert.equal(Storage.isCloudConfigured({ url: 'https://abc.supabase.co', anonKey: 'key123' }), true);
+});
+
+test('fetchCloudState reads valid state, handles empty table, and rejects bad payloads', async () => {
+  const cfg = { url: 'https://abc.supabase.co/', anonKey: 'anon-key', workspaceId: 'main' };
+  const sampleState = {
+    version: 1,
+    products: Presets.getInitialProducts(),
+    cakes: Presets.getInitialCakes()
+  };
+
+  const okFetch = async (url, opts) => {
+    assert.match(url, /https:\/\/abc\.supabase\.co\/rest\/v1\/tort_shared_state\?id=eq\.main/);
+    assert.equal(opts.headers.apikey, 'anon-key');
+    return {
+      ok: true,
+      json: async () => [{ id: 'main', data: sampleState, updated_at: '2026-12-05T15:00:00Z' }]
+    };
+  };
+  const res = await Storage.fetchCloudState(cfg, okFetch);
+  assert.equal(res.ok, true);
+  assert.equal(res.state.cakes.length, 6);
+
+  const emptyFetch = async () => ({ ok: true, json: async () => [] });
+  const emptyRes = await Storage.fetchCloudState(cfg, emptyFetch);
+  assert.equal(emptyRes.ok, false);
+  assert.equal(emptyRes.empty, true);
+
+  const errFetch = async () => ({ ok: false, status: 500 });
+  const errRes = await Storage.fetchCloudState(cfg, errFetch);
+  assert.equal(errRes.ok, false);
+});
+
+test('pushCloudState upserts state to Supabase REST API', async () => {
+  const cfg = { url: 'https://abc.supabase.co', anonKey: 'anon-key', workspaceId: 'main' };
+  const sampleState = {
+    version: 1,
+    products: Presets.getInitialProducts(),
+    cakes: Presets.getInitialCakes()
+  };
+
+  let sentBody = null;
+  const okFetch = async (url, opts) => {
+    assert.equal(url, 'https://abc.supabase.co/rest/v1/tort_shared_state');
+    assert.equal(opts.method, 'POST');
+    assert.match(opts.headers.Prefer, /merge-duplicates/);
+    sentBody = JSON.parse(opts.body);
+    return { ok: true };
+  };
+
+  const res = await Storage.pushCloudState(cfg, sampleState, okFetch);
+  assert.equal(res.ok, true);
+  assert.equal(sentBody.id, 'main');
+  assert.equal(sentBody.data.cakes.length, 6);
+});

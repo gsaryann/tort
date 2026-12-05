@@ -86,6 +86,43 @@ body {
   color: var(--text-muted);
 }
 
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cloud-badge {
+  border: 1px solid var(--border);
+  background: var(--surface-warm);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.cloud-badge.synced {
+  background: var(--good-bg);
+  color: var(--good);
+  border-color: #b7e4ca;
+}
+
+.cloud-badge.syncing {
+  background: var(--sky-soft);
+  color: #246885;
+  border-color: #b7dff0;
+}
+
+.cloud-badge.error {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: #f3d2a2;
+}
+
 .desktop-nav {
   display: none;
   gap: 8px;

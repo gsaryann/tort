@@ -18,11 +18,16 @@
         </div>
       </div>
 
-      <nav class="desktop-nav" aria-label="Разделы">
-        <button type="button" class="nav-btn active" data-tab="calc">Калькулятор</button>
-        <button type="button" class="nav-btn" data-tab="products">Продукты</button>
-        <button type="button" class="nav-btn" data-tab="cakes">Мои торты</button>
-      </nav>
+      <div class="topbar-right">
+        <button type="button" id="cloud-status-btn" class="cloud-badge" title="Статус синхронизации">
+          Локально
+        </button>
+        <nav class="desktop-nav" aria-label="Разделы">
+          <button type="button" class="nav-btn active" data-tab="calc">Калькулятор</button>
+          <button type="button" class="nav-btn" data-tab="products">Продукты</button>
+          <button type="button" class="nav-btn" data-tab="cakes">Мои торты</button>
+        </nav>
+      </div>
     </div>
   </header>
 
@@ -369,6 +374,7 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script src="js/cloud-config.js"></script>
   <script src="js/presets.js"></script>
   <script src="js/calc.js"></script>
   <script src="js/storage.js"></script>
