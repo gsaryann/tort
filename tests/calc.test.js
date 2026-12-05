@@ -149,6 +149,7 @@ test('calcCakeSummary handles zero weight and weightWithDecor < weightWithoutDec
   });
   assert.equal(zeroWeight.baseCostPerKg, 0);
   assert.equal(zeroWeight.recommendedPricePerKg, 0);
+  assert.equal(zeroWeight.priceListComparison, null);
   assert.equal(Number.isFinite(zeroWeight.recommendedMarginPercent), true);
 
   const smallerTotalWeight = Calc.calcCakeSummary({

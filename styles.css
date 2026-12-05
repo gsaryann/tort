@@ -456,6 +456,7 @@ body {
 
 .item-row-top .input {
   flex: 1;
+  min-width: 0;
 }
 
 .item-row-bottom {

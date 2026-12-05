@@ -130,7 +130,8 @@
     const sel = $('calc-cake-select');
     const options = ['<option value="">— Новый расчёт —</option>'];
     for (const c of appState.cakes) {
-      const priceHint = c.priceListPerKg > 0 ? ` (${c.priceListPerKg} ₽/кг)` : '';
+      const priceHint =
+        c.priceListPerKg > 0 ? ` (${escapeHtml(c.priceListPerKg)} ₽/кг)` : '';
       const selected = currentCake && currentCake.id === c.id ? ' selected' : '';
       options.push(
         `<option value="${escapeHtml(c.id)}"${selected}>${escapeHtml(c.name)}${priceHint}</option>`
@@ -164,7 +165,7 @@
     return sorted
       .map((p) => {
         const sel = p.id === selectedId ? ' selected' : '';
-        const meta = `${p.packAmount} ${p.packUnit} — ${p.packPrice} ₽`;
+        const meta = `${escapeHtml(p.packAmount)} ${escapeHtml(p.packUnit)} — ${escapeHtml(p.packPrice)} ₽`;
         return `<option value="${escapeHtml(p.id)}"${sel}>${escapeHtml(p.name)} (${meta})</option>`;
       })
       .join('');
@@ -234,26 +235,28 @@
         }
 
         // Catalog mode
-        const prod = findProduct(item.productId) || appState.products[0];
-        if (prod && item.productId !== prod.id) {
-          item.productId = prod.id;
+        const prod = findProduct(item.productId);
+        const isMissing = !prod;
+        const compatUnits = prod ? Calc.getCompatibleUnits(prod.packUnit) : ['г', 'кг', 'мл', 'л', 'шт'];
+        const displayUnit = compatUnits.includes(item.usedUnit) ? item.usedUnit : compatUnits[0];
+        if (prod && item.usedUnit !== displayUnit) {
+          item.usedUnit = displayUnit;
         }
-        const compatUnits = prod ? Calc.getCompatibleUnits(prod.packUnit) : ['г', 'кг'];
-        if (!compatUnits.includes(item.usedUnit)) {
-          item.usedUnit = compatUnits[0];
-        }
+        const missingOption = isMissing
+          ? '<option value="" disabled selected>⚠ Продукт удалён — выберите другой</option>'
+          : '';
 
         return `
           <div class="item-row" data-list="${listKey}" data-idx="${idx}">
             <div class="item-row-top">
               <select class="input" data-field="productId">
-                ${buildProductOptions(item.productId, preferredCategories)}
+                ${missingOption}${buildProductOptions(isMissing ? '' : item.productId, preferredCategories)}
               </select>
               <button type="button" class="btn-icon" data-action="remove-item" aria-label="Удалить">×</button>
             </div>
             <div class="item-row-bottom">
               <input type="text" inputmode="decimal" class="input" data-field="usedAmount" value="${escapeHtml(item.usedAmount ?? '')}" placeholder="Сколько потрачено">
-              <select class="input" data-field="usedUnit">${buildUnitOptions(compatUnits, item.usedUnit)}</select>
+              <select class="input" data-field="usedUnit">${buildUnitOptions(compatUnits, displayUnit)}</select>
               <span class="item-cost" data-role="row-cost">${costStr}</span>
               <span></span>
             </div>
@@ -873,6 +876,11 @@
       if (!prod) return;
 
       prod.packUnit = e.target.value;
+      const compat = Calc.getCompatibleUnits(prod.packUnit);
+      Storage.syncProductUnitInCakes(appState.cakes, prod.id, compat[0], compat);
+      if (currentCake) {
+        Storage.syncProductUnitInCakes([currentCake], prod.id, compat[0], compat);
+      }
       Storage.saveState(appState);
       const norm = Calc.calcNormalizedUnitPrice(prod.packAmount, prod.packUnit, prod.packPrice);
       const upEl = card.querySelector('[data-role="unit-price"]');

@@ -152,7 +152,7 @@
     const priceListPerKg = Math.max(0, parseNum(input.priceListPerKg));
     let priceListComparison = null;
 
-    if (priceListPerKg > 0) {
+    if (priceListPerKg > 0 && weightWithoutDecor > 0) {
       const plBasePrice = round2(priceListPerKg * weightWithoutDecor);
       const plTotal = round2(plBasePrice + decorSellPrice + packagingSellPrice);
       const plProfit = round2(plTotal - totalCost);

@@ -105,6 +105,26 @@ test('exportStateJson and parseImportedState round-trip cleanly and reject inval
   assert.equal(Storage.parseImportedState('not json').ok, false);
   assert.equal(Storage.parseImportedState('{"foo": 1}').ok, false);
   assert.equal(Storage.parseImportedState('{"products": "bad", "cakes": []}').ok, false);
+  assert.equal(Storage.parseImportedState('{"products": [null], "cakes": [null]}').ok, false);
+  assert.equal(
+    Storage.parseImportedState('{"products": [], "cakes": [{"id": "1", "name": "Test", "baseItems": "bad"}]}').ok,
+    false
+  );
+});
+
+test('syncProductUnitInCakes updates incompatible usedUnit across all cakes when unit group changes', () => {
+  const cakes = [
+    {
+      id: 'c1',
+      name: 'Торт 1',
+      baseItems: [{ mode: 'catalog', productId: 'p1', usedAmount: 200, usedUnit: 'мл' }],
+      decorItems: [{ mode: 'catalog', productId: 'p1', usedAmount: 50, usedUnit: 'мл' }],
+      packagingItems: []
+    }
+  ];
+  Storage.syncProductUnitInCakes(cakes, 'p1', 'г', ['г', 'кг']);
+  assert.equal(cakes[0].baseItems[0].usedUnit, 'г');
+  assert.equal(cakes[0].decorItems[0].usedUnit, 'г');
 });
 
 test('resetState restores initial 6 presets and starter products', () => {

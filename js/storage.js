@@ -27,13 +27,59 @@
     };
   }
 
+  function isValidProduct(p) {
+    return Boolean(
+      p &&
+        typeof p === 'object' &&
+        typeof p.id === 'string' &&
+        typeof p.name === 'string' &&
+        typeof p.packUnit === 'string'
+    );
+  }
+
+  function isValidCake(c) {
+    return Boolean(
+      c &&
+        typeof c === 'object' &&
+        typeof c.id === 'string' &&
+        typeof c.name === 'string' &&
+        Array.isArray(c.baseItems) &&
+        Array.isArray(c.decorItems) &&
+        Array.isArray(c.packagingItems)
+    );
+  }
+
   function isValidStateObject(obj) {
     return Boolean(
       obj &&
         typeof obj === 'object' &&
         Array.isArray(obj.products) &&
-        Array.isArray(obj.cakes)
+        Array.isArray(obj.cakes) &&
+        obj.products.every(isValidProduct) &&
+        obj.cakes.every(isValidCake)
     );
+  }
+
+  function syncProductUnitInCakes(cakes, productId, defaultUnit, compatibleUnits) {
+    if (!Array.isArray(cakes)) return;
+    const keys = ['baseItems', 'decorItems', 'packagingItems'];
+    for (const cake of cakes) {
+      if (!cake || typeof cake !== 'object') continue;
+      for (const key of keys) {
+        const list = cake[key];
+        if (!Array.isArray(list)) continue;
+        for (const item of list) {
+          if (
+            item &&
+            item.mode === 'catalog' &&
+            item.productId === productId &&
+            !compatibleUnits.includes(item.usedUnit)
+          ) {
+            item.usedUnit = defaultUnit;
+          }
+        }
+      }
+    }
   }
 
   function loadState(storage) {
@@ -124,7 +170,8 @@
     saveState,
     exportStateJson,
     parseImportedState,
-    resetState
+    resetState,
+    syncProductUnitInCakes
   };
 
   if (typeof module !== 'undefined' && module.exports) {
