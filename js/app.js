@@ -237,13 +237,29 @@
         // Catalog mode
         const prod = findProduct(item.productId);
         const isMissing = !prod;
-        const compatUnits = prod ? Calc.getCompatibleUnits(prod.packUnit) : ['г', 'кг', 'мл', 'л', 'шт'];
+        const allUnits = ['г', 'кг', 'мл', 'л', 'шт'];
+        const compatUnits = prod ? Calc.getCompatibleUnits(prod.packUnit) : allUnits;
         const displayUnit = compatUnits.includes(item.usedUnit) ? item.usedUnit : compatUnits[0];
         if (prod && item.usedUnit !== displayUnit) {
           item.usedUnit = displayUnit;
         }
         const missingOption = isMissing
           ? '<option value="" disabled selected>⚠ Продукт удалён — выберите другой</option>'
+          : '';
+        const packHtml = prod
+          ? `
+            <div class="item-inline-group">
+              <span class="item-submeta">Закупка:</span>
+              <div class="item-row-pack">
+                <input type="text" inputmode="decimal" class="input input-sm" data-pfield="packAmount" value="${escapeHtml(prod.packAmount)}" aria-label="Куплено" placeholder="Вес">
+                <select class="input input-sm" data-pfield="packUnit" aria-label="Ед. закупки">${buildUnitOptions(allUnits, prod.packUnit)}</select>
+                <div class="input-suffix-wrap">
+                  <input type="text" inputmode="decimal" class="input input-sm" data-pfield="packPrice" value="${escapeHtml(prod.packPrice)}" aria-label="Цена закупки" placeholder="Цена">
+                  <span class="input-suffix">₽</span>
+                </div>
+              </div>
+            </div>
+          `
           : '';
 
         return `
@@ -254,11 +270,14 @@
               </select>
               <button type="button" class="btn-icon" data-action="remove-item" aria-label="Удалить">×</button>
             </div>
-            <div class="item-row-bottom">
-              <input type="text" inputmode="decimal" class="input" data-field="usedAmount" value="${escapeHtml(item.usedAmount ?? '')}" placeholder="Сколько потрачено">
-              <select class="input" data-field="usedUnit">${buildUnitOptions(compatUnits, displayUnit)}</select>
-              <span class="item-cost" data-role="row-cost">${costStr}</span>
-              <span></span>
+            ${packHtml}
+            <div class="item-inline-group">
+              <span class="item-submeta">В торт:</span>
+              <div class="item-row-bottom">
+                <input type="text" inputmode="decimal" class="input input-sm" data-field="usedAmount" value="${escapeHtml(item.usedAmount ?? '')}" placeholder="Сколько потрачено">
+                <select class="input input-sm" data-field="usedUnit">${buildUnitOptions(compatUnits, displayUnit)}</select>
+                <span class="item-cost" data-role="row-cost">${costStr}</span>
+              </div>
             </div>
           </div>
         `;
@@ -681,16 +700,51 @@
     });
 
     // Delegated item edits inside Calculator
+    function refreshAllVisibleRowCosts() {
+      document.querySelectorAll('.calc-inputs .item-row').forEach((r) => {
+        const lk = r.dataset.list;
+        const i = Number(r.dataset.idx);
+        const it = currentCake[lk] && currentCake[lk][i];
+        const costEl = r.querySelector('[data-role="row-cost"]');
+        if (it && costEl) {
+          costEl.textContent = Calc.formatMoney(resolveItemCost(it));
+        }
+      });
+    }
+
+    function updateCatalogOptionLabels(prod) {
+      const text = `${prod.name} (${prod.packAmount} ${prod.packUnit} — ${prod.packPrice} ₽)`;
+      document
+        .querySelectorAll(`.calc-inputs select[data-field="productId"] option[value="${CSS.escape(prod.id)}"]`)
+        .forEach((opt) => {
+          opt.textContent = text;
+        });
+    }
+
     const calcInputs = document.querySelector('.calc-inputs');
     calcInputs.addEventListener('input', (e) => {
       const row = e.target.closest('.item-row');
       if (!row) return;
-      const field = e.target.dataset.field;
-      if (!field) return;
       const listKey = row.dataset.list;
       const idx = Number(row.dataset.idx);
       const item = currentCake[listKey][idx];
       if (!item) return;
+
+      const pfield = e.target.dataset.pfield;
+      if (pfield && item.mode === 'catalog') {
+        const prod = findProduct(item.productId);
+        if (!prod) return;
+        prod[pfield] = Calc.parseNum(e.target.value);
+        prod.isApprox = false;
+        Storage.saveState(appState);
+        updateCatalogOptionLabels(prod);
+        refreshAllVisibleRowCosts();
+        updateSummaryUI();
+        return;
+      }
+
+      const field = e.target.dataset.field;
+      if (!field) return;
 
       item[field] = e.target.value;
 
@@ -704,12 +758,29 @@
     calcInputs.addEventListener('change', (e) => {
       const row = e.target.closest('.item-row');
       if (!row) return;
-      const field = e.target.dataset.field;
-      if (!field) return;
       const listKey = row.dataset.list;
       const idx = Number(row.dataset.idx);
       const item = currentCake[listKey][idx];
       if (!item) return;
+
+      const pfield = e.target.dataset.pfield;
+      if (pfield === 'packUnit' && item.mode === 'catalog') {
+        const prod = findProduct(item.productId);
+        if (!prod) return;
+        prod.packUnit = e.target.value;
+        const compat = Calc.getCompatibleUnits(prod.packUnit);
+        Storage.syncProductUnitInCakes(appState.cakes, prod.id, compat[0], compat);
+        Storage.syncProductUnitInCakes([currentCake], prod.id, compat[0], compat);
+        Storage.saveState(appState);
+        renderItemList('baseItems', 'base-items-list', ['База', 'Молочка', 'Начинки и ягоды', 'Шоколад и орехи']);
+        renderItemList('decorItems', 'decor-items-list', ['Декор', 'Начинки и ягоды', 'Шоколад и орехи']);
+        renderItemList('packagingItems', 'packaging-items-list', ['Упаковка']);
+        updateSummaryUI();
+        return;
+      }
+
+      const field = e.target.dataset.field;
+      if (!field) return;
 
       item[field] = e.target.value;
 
