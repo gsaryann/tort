@@ -8,6 +8,17 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="lock-screen" class="lock-screen hidden" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <form id="lock-form" class="lock-card">
+      <div class="lock-icon" aria-hidden="true">🎂</div>
+      <h2 id="lock-title" class="lock-title">Калькулятор тортов</h2>
+      <p class="lock-sub">Введите семейный код доступа</p>
+      <input id="lock-pin-input" type="password" class="input input-lg" placeholder="Код доступа" autocomplete="current-password" required>
+      <p id="lock-error" class="lock-error hidden"></p>
+      <button type="submit" id="lock-submit-btn" class="btn btn-primary btn-full mt-sm">Войти</button>
+    </form>
+  </div>
+
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
@@ -351,6 +362,7 @@
             <input id="input-import-json" type="file" accept=".json,application/json" hidden>
           </label>
           <button type="button" id="btn-reset-all" class="btn btn-danger-ghost">Сбросить все данные к начальным</button>
+          <button type="button" id="btn-logout-pin" class="btn btn-ghost hidden">🔒 Выйти (забыть код)</button>
         </div>
       </div>
     </section>

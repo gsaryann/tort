@@ -43,6 +43,55 @@ body {
   padding: 0 16px;
 }
 
+/* Lock screen */
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.lock-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 20px;
+  padding: 28px 22px;
+  box-shadow: 0 12px 32px rgba(96, 54, 24, 0.12);
+  text-align: center;
+}
+
+.lock-icon {
+  font-size: 44px;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.lock-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--primary);
+}
+
+.lock-sub {
+  margin: 6px 0 18px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.lock-error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--bad);
+}
+
 /* Header */
 .topbar {
   background: var(--surface);

@@ -29,21 +29,86 @@
     el.textContent = text;
   }
 
-  function promptForCloudPin() {
-    const entered = window.prompt(
-      'Введите семейный код доступа для облачной синхронизации (один раз на этом устройстве):',
-      cloudPin || ''
-    );
-    if (entered === null) return false;
-    cloudPin = entered.trim();
-    cloudAuthFailed = false;
-    Storage.saveCloudPin(cloudPin);
-    if (!cloudPin) {
-      setCloudBadge('error', '🔒 Ввести код');
-      showToast('Код не задан — работаем локально');
+  function showLockScreen(errorMsg) {
+    const screen = $('lock-screen');
+    const errEl = $('lock-error');
+    const input = $('lock-pin-input');
+    if (!screen) return;
+    screen.classList.remove('hidden');
+    if (errorMsg) {
+      errEl.textContent = errorMsg;
+      errEl.classList.remove('hidden');
+    } else {
+      errEl.textContent = '';
+      errEl.classList.add('hidden');
+    }
+    if (input) {
+      input.value = '';
+      setTimeout(() => input.focus(), 50);
+    }
+  }
+
+  function hideLockScreen() {
+    const screen = $('lock-screen');
+    if (screen) screen.classList.add('hidden');
+  }
+
+  async function verifyAndUnlock(candidatePin) {
+    const pin = String(candidatePin || '').trim();
+    if (!pin) {
+      showLockScreen('Введите код доступа');
       return false;
     }
-    return true;
+
+    const submitBtn = $('lock-submit-btn');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Проверяю...';
+    }
+
+    const testCfg = Object.assign({}, CloudConfig, { pin });
+    let res = await Storage.fetchCloudState(testCfg);
+    let verified = false;
+
+    if (res.ok) {
+      verified = true;
+      appState = res.state;
+      Storage.saveState(appState);
+    } else if (res.empty) {
+      // Если таблица пуста, проверяем право записи; при неверном коде RLS вернёт 401/403
+      const pushRes = await Storage.pushCloudState(testCfg, appState);
+      if (pushRes.ok) {
+        verified = true;
+      }
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Войти';
+    }
+
+    if (verified) {
+      cloudPin = pin;
+      cloudAuthFailed = false;
+      Storage.saveCloudPin(pin);
+      hideLockScreen();
+      setCloudBadge('synced', '☁ Синхронизировано');
+      loadCakeIntoCalc(appState.cakes[0] ? appState.cakes[0].id : '');
+      if (activeTab === 'products') renderProductsTab();
+      if (activeTab === 'cakes') renderCakesTab();
+      return true;
+    }
+
+    cloudPin = '';
+    cloudAuthFailed = true;
+    Storage.saveCloudPin('');
+    showLockScreen(res.ok === false && !res.empty && !res.authError ? res.error : 'Неверный код доступа');
+    return false;
+  }
+
+  function promptForCloudPin() {
+    showLockScreen();
+    return false;
   }
 
   function persistState() {
@@ -1348,18 +1413,32 @@
       renderCakesTab();
       showToast('Данные сброшены к начальным');
     });
+    $('lock-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      verifyAndUnlock($('lock-pin-input').value);
+    });
+
+    const logoutBtn = $('btn-logout-pin');
+    if (logoutBtn && pinRequired) {
+      logoutBtn.classList.remove('hidden');
+      logoutBtn.addEventListener('click', () => {
+        if (!window.confirm('Выйти и забыть код доступа на этом устройстве?')) return;
+        cloudPin = '';
+        Storage.saveCloudPin('');
+        showLockScreen();
+      });
+    }
+
     $('cloud-status-btn').addEventListener('click', () => {
       if (pinRequired && (!cloudPin || cloudAuthFailed)) {
-        if (promptForCloudPin()) {
-          pullFromCloud(true);
-        }
+        showLockScreen();
       } else {
         pullFromCloud(true);
       }
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && cloudEnabled) {
+      if (document.visibilityState === 'visible' && cloudEnabled && (!pinRequired || cloudPin)) {
         pullFromCloud(false);
       }
     });
@@ -1368,7 +1447,15 @@
   function init() {
     bindEvents();
     loadCakeIntoCalc(appState.cakes[0] ? appState.cakes[0].id : '');
-    if (cloudEnabled) {
+    if (pinRequired) {
+      if (cloudPin) {
+        // Проверяем сохранённый код при входе; пока проверяем — не показываем чужие данные
+        showLockScreen();
+        verifyAndUnlock(cloudPin);
+      } else {
+        showLockScreen();
+      }
+    } else if (cloudEnabled) {
       pullFromCloud(false);
     } else {
       setCloudBadge('', 'Локально');
