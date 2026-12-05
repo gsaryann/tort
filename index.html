@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F27D52">
+  <title>Калькулятор тортов — себестоимость и прайс</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🎂</span>
+        <div>
+          <h1 class="brand-title">Калькулятор тортов</h1>
+          <p class="brand-sub">Себестоимость, цена за кг и прибыль</p>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Разделы">
+        <button type="button" class="nav-btn active" data-tab="calc">Калькулятор</button>
+        <button type="button" class="nav-btn" data-tab="products">Продукты</button>
+        <button type="button" class="nav-btn" data-tab="cakes">Мои торты</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- ==================== ВКЛАДКА 1: КАЛЬКУЛЯТОР ==================== -->
+    <section id="tab-calc" class="tab-panel active" aria-label="Калькулятор торта">
+      <div class="card preset-bar">
+        <div class="field-grid two-col">
+          <label class="field">
+            <span class="field-label">Торт / пресет из прайса</span>
+            <select id="calc-cake-select" class="input"></select>
+          </label>
+          <label class="field">
+            <span class="field-label">Название торта</span>
+            <input id="calc-cake-name" type="text" class="input" placeholder="Например: Ванильный">
+          </label>
+        </div>
+
+        <div class="field-grid two-col mt-sm">
+          <label class="field">
+            <span class="field-label">Текущая цена в прайсе (₽ за 1 кг, необязательно)</span>
+            <input id="calc-pricelist-input" type="text" inputmode="decimal" class="input" placeholder="Например: 1500">
+          </label>
+          <div class="field field-actions">
+            <span class="field-label">Сохранение</span>
+            <div class="btn-row">
+              <button type="button" id="btn-save-cake" class="btn btn-primary">Сохранить торт</button>
+              <button type="button" id="btn-new-calc" class="btn btn-ghost">Новый расчёт</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="filling-box" class="filling-box hidden">
+          <span class="field-label">Начинка (подставляется в состав):</span>
+          <div id="filling-chips" class="chip-row"></div>
+        </div>
+      </div>
+
+      <div class="calc-layout">
+        <div class="calc-inputs">
+          <!-- Блок 1: Основа торта -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">1. Продукты на основу торта</h2>
+                <p class="card-hint">Выберите продукт из справочника или добавьте разовый</p>
+              </div>
+              <div class="subtotal-pill" id="base-subtotal-pill">0 ₽</div>
+            </div>
+
+            <div id="base-items-list" class="items-list"></div>
+
+            <div class="btn-row mt-sm">
+              <button type="button" id="btn-add-base-catalog" class="btn btn-soft">+ Из справочника</button>
+              <button type="button" id="btn-add-base-custom" class="btn btn-ghost">+ Разовый продукт</button>
+            </div>
+          </div>
+
+          <!-- Блок 2: Вес торта -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">2. Вес готового торта</h2>
+                <p class="card-hint">Цена за 1 кг считается по весу основы без декора</p>
+              </div>
+              <span id="decor-weight-badge" class="info-badge hidden"></span>
+            </div>
+
+            <div class="field-grid two-col">
+              <label class="field">
+                <span class="field-label">Готовый вес без декора (кг)</span>
+                <input id="calc-weight-base" type="text" inputmode="decimal" class="input input-lg" placeholder="2">
+              </label>
+              <label class="field">
+                <span class="field-label">Итоговый вес с декором (кг, по желанию)</span>
+                <input id="calc-weight-total" type="text" inputmode="decimal" class="input input-lg" placeholder="Например: 2,3">
+              </label>
+            </div>
+          </div>
+
+          <!-- Блок 3: Декор и упаковка -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">3. Декор и упаковка (отдельно)</h2>
+                <p class="card-hint">Прибавляются сверху к цене основы торта</p>
+              </div>
+            </div>
+
+            <div class="sub-block">
+              <div class="sub-head">
+                <h3 class="sub-title">Декор</h3>
+                <span class="subtotal-mini" id="decor-subtotal-pill">0 ₽</span>
+              </div>
+              <div id="decor-items-list" class="items-list"></div>
+              <div class="btn-row mt-xs">
+                <button type="button" id="btn-add-decor-fixed" class="btn btn-soft btn-sm">+ Суммой (топпер, ягоды...)</button>
+                <button type="button" id="btn-add-decor-catalog" class="btn btn-ghost btn-sm">+ Из справочника</button>
+              </div>
+            </div>
+
+            <hr class="divider">
+
+            <div class="sub-block">
+              <div class="sub-head">
+                <h3 class="sub-title">Упаковка (коробка, подложка, лента)</h3>
+                <span class="subtotal-mini" id="packaging-subtotal-pill">0 ₽</span>
+              </div>
+              <div id="packaging-items-list" class="items-list"></div>
+              <div class="btn-row mt-xs">
+                <button type="button" id="btn-add-pack-catalog" class="btn btn-soft btn-sm">+ Из справочника</button>
+                <button type="button" id="btn-add-pack-fixed" class="btn btn-ghost btn-sm">+ Суммой</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Блок 4: Итоги, наценка, сравнение с прайсом -->
+        <aside class="calc-summary">
+          <div class="card summary-card">
+            <h2 class="card-title">4. Цена продажи и прибыль</h2>
+
+            <div class="metrics-strip">
+              <div class="metric-box">
+                <span class="metric-label">Себестоимость основы</span>
+                <strong class="metric-value" id="sum-base-cost">0 ₽</strong>
+              </div>
+              <div class="metric-box accent">
+                <span class="metric-label">Себестоимость 1 кг</span>
+                <strong class="metric-value" id="sum-cost-per-kg">0 ₽</strong>
+              </div>
+            </div>
+
+            <div class="controls-block">
+              <div class="control-row">
+                <span class="field-label">Наценка на основу</span>
+                <div class="chip-row" id="markup-chips">
+                  <button type="button" class="chip" data-markup="2">×2</button>
+                  <button type="button" class="chip active" data-markup="2.5">×2.5</button>
+                  <button type="button" class="chip" data-markup="3">×3</button>
+                  <input id="calc-markup-custom" type="text" inputmode="decimal" class="input input-inline" aria-label="Своя наценка" value="2.5">
+                </div>
+              </div>
+
+              <div class="control-row">
+                <span class="field-label">Округление цены за 1 кг</span>
+                <div class="chip-row" id="rounding-chips">
+                  <button type="button" class="chip" data-round="0">Нет</button>
+                  <button type="button" class="chip active" data-round="50">до 50 ₽</button>
+                  <button type="button" class="chip" data-round="100">до 100 ₽</button>
+                </div>
+              </div>
+
+              <div class="control-row">
+                <span class="field-label">Декор для клиента</span>
+                <div class="chip-row" id="decor-markup-chips">
+                  <button type="button" class="chip active" data-decor-markup="1">По себест. (×1)</button>
+                  <button type="button" class="chip" data-decor-markup="1.3">+30%</button>
+                  <button type="button" class="chip" data-decor-markup="1.5">+50%</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Рекомендуемая цена -->
+            <div class="result-panel recommended-panel">
+              <div class="result-head">
+                <span class="result-kicker">Рекомендуемая цена</span>
+                <strong class="result-per-kg" id="sum-rec-per-kg">0 ₽ / кг</strong>
+              </div>
+
+              <div class="breakdown-list">
+                <div class="breakdown-row">
+                  <span>Основа торта (<span id="sum-weight-label">0 кг</span>)</span>
+                  <strong id="sum-rec-base">0 ₽</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span>Декор</span>
+                  <strong id="sum-rec-decor">0 ₽</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span>Упаковка</span>
+                  <strong id="sum-rec-pack">0 ₽</strong>
+                </div>
+              </div>
+
+              <div class="total-line">
+                <span>Итого для клиента</span>
+                <strong class="total-amount" id="sum-rec-total">0 ₽</strong>
+              </div>
+
+              <div class="profit-bar">
+                <span>Полная себест.: <strong id="sum-total-cost">0 ₽</strong></span>
+                <span class="profit-text">Прибыль: <strong id="sum-rec-profit">0 ₽</strong> (<span id="sum-rec-margin">0%</span>)</span>
+              </div>
+
+              <button type="button" id="btn-copy-recommended" class="btn btn-primary btn-full mt-sm">
+                Скопировать цену (0 ₽)
+              </button>
+            </div>
+
+            <!-- Сравнение с прайсом -->
+            <div id="pricelist-panel" class="result-panel pricelist-panel hidden">
+              <div class="result-head">
+                <div>
+                  <span class="result-kicker">По вашему прайсу</span>
+                  <strong class="result-per-kg" id="sum-pl-per-kg">0 ₽ / кг</strong>
+                </div>
+                <span id="sum-pl-status" class="status-pill status-good">Хорошая маржа</span>
+              </div>
+
+              <div class="breakdown-list">
+                <div class="breakdown-row">
+                  <span>Итого по прайсу (с декором и упаковкой)</span>
+                  <strong id="sum-pl-total">0 ₽</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span>Прибыль с 1 кг основы</span>
+                  <strong id="sum-pl-profit-kg">0 ₽</strong>
+                </div>
+                <div class="breakdown-row">
+                  <span>Чистая прибыль за весь торт</span>
+                  <strong id="sum-pl-profit">0 ₽</strong>
+                </div>
+              </div>
+
+              <p id="sum-pl-advice" class="advice-text"></p>
+
+              <button type="button" id="btn-copy-pricelist" class="btn btn-soft btn-full mt-xs">
+                Скопировать по прайсу (0 ₽)
+              </button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== ВКЛАДКА 2: ПРОДУКТЫ ==================== -->
+    <section id="tab-products" class="tab-panel" aria-label="Справочник продуктов">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Справочник продуктов (закупка)</h2>
+            <p class="card-hint">Поменяйте цену после похода в магазин — все торты пересчитаются сами</p>
+          </div>
+          <button type="button" id="btn-toggle-add-product" class="btn btn-primary">+ Новый продукт</button>
+        </div>
+
+        <form id="add-product-form" class="add-product-form hidden">
+          <div class="field-grid three-col">
+            <label class="field">
+              <span class="field-label">Название продукта</span>
+              <input id="new-prod-name" type="text" class="input" placeholder="Например: Сливки 33%" required>
+            </label>
+            <label class="field">
+              <span class="field-label">Категория</span>
+              <select id="new-prod-cat" class="input"></select>
+            </label>
+            <label class="field">
+              <span class="field-label">Цена закупки (₽)</span>
+              <input id="new-prod-price" type="text" inputmode="decimal" class="input" placeholder="450" required>
+            </label>
+          </div>
+          <div class="field-grid three-col mt-xs">
+            <label class="field">
+              <span class="field-label">Купленный вес / кол-во</span>
+              <input id="new-prod-amount" type="text" inputmode="decimal" class="input" placeholder="500" required>
+            </label>
+            <label class="field">
+              <span class="field-label">Единица измерения</span>
+              <select id="new-prod-unit" class="input">
+                <option value="г">г (граммы)</option>
+                <option value="кг">кг (килограммы)</option>
+                <option value="мл">мл (миллилитры)</option>
+                <option value="л">л (литры)</option>
+                <option value="шт">шт (штуки)</option>
+              </select>
+            </label>
+            <div class="field field-actions">
+              <span class="field-label">&nbsp;</span>
+              <div class="btn-row">
+                <button type="submit" class="btn btn-primary">Добавить</button>
+                <button type="button" id="btn-cancel-add-product" class="btn btn-ghost">Отмена</button>
+              </div>
+            </div>
+          </div>
+        </form>
+
+        <div class="products-toolbar mt-sm">
+          <input id="product-search" type="search" class="input" placeholder="Поиск продукта...">
+          <div id="product-cat-chips" class="chip-row mt-xs"></div>
+        </div>
+      </div>
+
+      <div id="products-list" class="products-grid mt-sm"></div>
+    </section>
+
+    <!-- ==================== ВКЛАДКА 3: МОИ ТОРТЫ ==================== -->
+    <section id="tab-cakes" class="tab-panel" aria-label="Мои торты и прайс">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Мои торты и прайс-лист</h2>
+            <p class="card-hint">6 готовых пресетов из прайса + ваши сохранённые рецепты</p>
+          </div>
+          <button type="button" id="btn-create-cake-from-tab" class="btn btn-primary">+ Новый торт</button>
+        </div>
+      </div>
+
+      <div id="cakes-grid" class="cakes-grid mt-sm"></div>
+
+      <div class="card mt-md">
+        <h2 class="card-title">Резервная копия и сброс</h2>
+        <p class="card-hint">Все данные хранятся в этом браузере. Сохраните копию в файл, чтобы перенести на другой телефон или компьютер.</p>
+        <div class="btn-row mt-sm wrap">
+          <button type="button" id="btn-export-json" class="btn btn-soft">Скачать копию (.json)</button>
+          <label class="btn btn-ghost file-btn">
+            Загрузить копию (.json)
+            <input id="input-import-json" type="file" accept=".json,application/json" hidden>
+          </label>
+          <button type="button" id="btn-reset-all" class="btn btn-danger-ghost">Сбросить все данные к начальным</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Мобильная нижняя навигация -->
+  <nav class="mobile-nav" aria-label="Нижнее меню">
+    <button type="button" class="mobile-nav-btn active" data-tab="calc">
+      <span class="mnav-icon" aria-hidden="true">🧮</span>
+      <span>Калькулятор</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="products">
+      <span class="mnav-icon" aria-hidden="true">🛒</span>
+      <span>Продукты</span>
+    </button>
+    <button type="button" class="mobile-nav-btn" data-tab="cakes">
+      <span class="mnav-icon" aria-hidden="true">🍰</span>
+      <span>Мои торты</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/presets.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
