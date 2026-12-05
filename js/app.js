@@ -12,8 +12,15 @@
   let toastTimer = null;
   let cloudPushTimer = null;
   const cloudEnabled = Storage.isCloudConfigured(CloudConfig);
+  const pinRequired = Boolean(cloudEnabled && CloudConfig && CloudConfig.requirePin);
+  let cloudPin = Storage.loadCloudPin();
+  let cloudAuthFailed = false;
 
   const $ = (id) => document.getElementById(id);
+
+  function getCloudConfigWithPin() {
+    return Object.assign({}, CloudConfig, { pin: cloudPin });
+  }
 
   function setCloudBadge(mode, text) {
     const el = $('cloud-status-btn');
@@ -22,17 +29,43 @@
     el.textContent = text;
   }
 
+  function promptForCloudPin() {
+    const entered = window.prompt(
+      'Введите семейный код доступа для облачной синхронизации (один раз на этом устройстве):',
+      cloudPin || ''
+    );
+    if (entered === null) return false;
+    cloudPin = entered.trim();
+    cloudAuthFailed = false;
+    Storage.saveCloudPin(cloudPin);
+    if (!cloudPin) {
+      setCloudBadge('error', '🔒 Ввести код');
+      showToast('Код не задан — работаем локально');
+      return false;
+    }
+    return true;
+  }
+
   function persistState() {
     Storage.saveState(appState);
     if (!cloudEnabled) return;
+    if (pinRequired && !cloudPin) {
+      setCloudBadge('error', '🔒 Ввести код');
+      return;
+    }
 
     setCloudBadge('syncing', '☁ Сохраняю...');
     clearTimeout(cloudPushTimer);
     cloudPushTimer = setTimeout(async () => {
       cloudPushTimer = null;
-      const res = await Storage.pushCloudState(CloudConfig, appState);
+      const res = await Storage.pushCloudState(getCloudConfigWithPin(), appState);
       if (res.ok) {
+        cloudAuthFailed = false;
         setCloudBadge('synced', '☁ Синхронизировано');
+      } else if (res.authError) {
+        cloudAuthFailed = true;
+        setCloudBadge('error', '🔒 Неверный код');
+        showToast('Неверный семейный код — нажмите на значок в шапке, чтобы ввести заново');
       } else {
         setCloudBadge('error', '⚠ Офлайн');
       }
@@ -46,11 +79,19 @@
       }
       return;
     }
+    if (pinRequired && !cloudPin) {
+      setCloudBadge('error', '🔒 Ввести код');
+      if (notifyUser && promptForCloudPin()) {
+        pullFromCloud(true);
+      }
+      return;
+    }
     if (cloudPushTimer) return;
 
     setCloudBadge('syncing', '☁ Обновляю...');
-    const res = await Storage.fetchCloudState(CloudConfig);
+    const res = await Storage.fetchCloudState(getCloudConfigWithPin());
     if (res.ok) {
+      cloudAuthFailed = false;
       appState = res.state;
       Storage.saveState(appState);
 
@@ -69,12 +110,23 @@
       setCloudBadge('synced', '☁ Синхронизировано');
       if (notifyUser) showToast('Данные обновлены из облака');
     } else if (res.empty) {
-      // Первый запуск: заливаем стартовые данные в облако
-      const pushRes = await Storage.pushCloudState(CloudConfig, appState);
-      setCloudBadge(
-        pushRes.ok ? 'synced' : 'error',
-        pushRes.ok ? '☁ Синхронизировано' : '⚠ Офлайн'
-      );
+      // Если код неверный, RLS возвращает пустой массив [] и при записи вернёт 403/401
+      const pushRes = await Storage.pushCloudState(getCloudConfigWithPin(), appState);
+      if (pushRes.ok) {
+        cloudAuthFailed = false;
+        setCloudBadge('synced', '☁ Синхронизировано');
+        if (notifyUser) showToast('Данные синхронизированы');
+      } else if (pushRes.authError) {
+        cloudAuthFailed = true;
+        setCloudBadge('error', '🔒 Неверный код');
+        if (notifyUser) showToast('Неверный семейный код — нажмите на значок, чтобы ввести снова');
+      } else {
+        setCloudBadge('error', '⚠ Офлайн');
+      }
+    } else if (res.authError) {
+      cloudAuthFailed = true;
+      setCloudBadge('error', '🔒 Неверный код');
+      if (notifyUser) showToast('Неверный семейный код');
     } else {
       setCloudBadge('error', '⚠ Нет связи');
       if (notifyUser) showToast(res.error || 'Не удалось связаться с облаком');
@@ -1297,7 +1349,13 @@
       showToast('Данные сброшены к начальным');
     });
     $('cloud-status-btn').addEventListener('click', () => {
-      pullFromCloud(true);
+      if (pinRequired && (!cloudPin || cloudAuthFailed)) {
+        if (promptForCloudPin()) {
+          pullFromCloud(true);
+        }
+      } else {
+        pullFromCloud(true);
+      }
     });
 
     document.addEventListener('visibilitychange', () => {

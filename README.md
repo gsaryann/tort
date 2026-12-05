@@ -44,11 +44,15 @@
 
    alter table public.tort_shared_state enable row level security;
 
-   create policy "Allow shared access"
+   create policy "Allow access with family pin"
      on public.tort_shared_state
      for all
-     using (true)
-     with check (true);
+     using (
+       coalesce(current_setting('request.headers', true)::json->>'x-tort-pin', '') = 'ПРИДУМАЙТЕ_СВОЙ_КОД'
+     )
+     with check (
+       coalesce(current_setting('request.headers', true)::json->>'x-tort-pin', '') = 'ПРИДУМАЙТЕ_СВОЙ_КОД'
+     );
 
    grant select, insert, update on public.tort_shared_state to anon;
    ```

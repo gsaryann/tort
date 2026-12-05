@@ -198,3 +198,28 @@ test('pushCloudState upserts state to Supabase REST API', async () => {
   assert.equal(sentBody.id, 'main');
   assert.equal(sentBody.data.cakes.length, 6);
 });
+
+test('fetchCloudState and pushCloudState send x-tort-pin header when pin is provided', async () => {
+  const cfg = { url: 'https://abc.supabase.co', anonKey: 'sb_publishable_123', workspaceId: 'main', pin: '2026' };
+  const sampleState = {
+    version: 1,
+    products: Presets.getInitialProducts(),
+    cakes: Presets.getInitialCakes()
+  };
+
+  let fetchHeader = null;
+  const mockFetchGet = async (_url, opts) => {
+    fetchHeader = opts.headers['x-tort-pin'];
+    return { ok: true, json: async () => [{ id: 'main', data: sampleState }] };
+  };
+  await Storage.fetchCloudState(cfg, mockFetchGet);
+  assert.equal(fetchHeader, '2026');
+
+  let pushHeader = null;
+  const mockFetchPost = async (_url, opts) => {
+    pushHeader = opts.headers['x-tort-pin'];
+    return { ok: true };
+  };
+  await Storage.pushCloudState(cfg, sampleState, mockFetchPost);
+  assert.equal(pushHeader, '2026');
+});

@@ -7,6 +7,7 @@
       : root.TortApp && root.TortApp.Presets;
 
   const STORAGE_KEY = 'tort_calc_state_v1';
+  const PIN_STORAGE_KEY = 'tort_cloud_pin_v1';
   const SCHEMA_VERSION = 1;
 
   function getDefaultStorage() {
@@ -177,12 +178,41 @@
     return String(url || '').trim().replace(/\/+$/, '');
   }
 
-  function buildCloudHeaders(anonKey, extra) {
-    const key = String(anonKey || '').trim();
+  function loadCloudPin(storage) {
+    const store = storage || getDefaultStorage();
+    if (!store) return '';
+    try {
+      return String(store.getItem(PIN_STORAGE_KEY) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function saveCloudPin(pin, storage) {
+    const store = storage || getDefaultStorage();
+    if (!store) return;
+    const clean = String(pin || '').trim();
+    try {
+      if (clean) {
+        store.setItem(PIN_STORAGE_KEY, clean);
+      } else {
+        store.removeItem(PIN_STORAGE_KEY);
+      }
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function buildCloudHeaders(config, extra) {
+    const key = String((config && config.anonKey) || '').trim();
     const headers = Object.assign({ apikey: key }, extra || {});
     // Legacy Supabase anon keys are JWTs (eyJ...); new sb_publishable_* keys use apikey header only.
     if (key.startsWith('eyJ')) {
       headers.Authorization = `Bearer ${key}`;
+    }
+    const pin = String((config && config.pin) || '').trim();
+    if (pin) {
+      headers['x-tort-pin'] = pin;
     }
     return headers;
   }
@@ -203,11 +233,15 @@
     try {
       const resp = await doFetch(endpoint, {
         method: 'GET',
-        headers: buildCloudHeaders(config.anonKey, { Accept: 'application/json' })
+        headers: buildCloudHeaders(config, { Accept: 'application/json' })
       });
 
       if (!resp.ok) {
-        return { ok: false, error: `Ошибка сервера (${resp.status})` };
+        return {
+          ok: false,
+          authError: resp.status === 401 || resp.status === 403,
+          error: `Ошибка сервера (${resp.status})`
+        };
       }
 
       const rows = await resp.json();
@@ -261,7 +295,7 @@
     try {
       const resp = await doFetch(endpoint, {
         method: 'POST',
-        headers: buildCloudHeaders(config.anonKey, {
+        headers: buildCloudHeaders(config, {
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates'
         }),
@@ -269,7 +303,11 @@
       });
 
       if (!resp.ok) {
-        return { ok: false, error: `Ошибка сохранения (${resp.status})` };
+        return {
+          ok: false,
+          authError: resp.status === 401 || resp.status === 403,
+          error: `Ошибка сохранения (${resp.status})`
+        };
       }
 
       return { ok: true, updatedAt: nowIso };
@@ -288,6 +326,8 @@
     resetState,
     syncProductUnitInCakes,
     isCloudConfigured,
+    loadCloudPin,
+    saveCloudPin,
     fetchCloudState,
     pushCloudState
   };
