@@ -49,6 +49,8 @@
      for all
      using (true)
      with check (true);
+
+   grant select, insert, update on public.tort_shared_state to anon;
    ```
 3. Откройте слева **Project Settings → API** и скопируйте:
    - **Project URL** (вида `https://xxxxx.supabase.co`)

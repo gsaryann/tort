@@ -177,6 +177,16 @@
     return String(url || '').trim().replace(/\/+$/, '');
   }
 
+  function buildCloudHeaders(anonKey, extra) {
+    const key = String(anonKey || '').trim();
+    const headers = Object.assign({ apikey: key }, extra || {});
+    // Legacy Supabase anon keys are JWTs (eyJ...); new sb_publishable_* keys use apikey header only.
+    if (key.startsWith('eyJ')) {
+      headers.Authorization = `Bearer ${key}`;
+    }
+    return headers;
+  }
+
   async function fetchCloudState(config, fetchImpl) {
     if (!isCloudConfigured(config)) {
       return { ok: false, error: 'Облако не настроено' };
@@ -193,11 +203,7 @@
     try {
       const resp = await doFetch(endpoint, {
         method: 'GET',
-        headers: {
-          apikey: config.anonKey.trim(),
-          Authorization: `Bearer ${config.anonKey.trim()}`,
-          Accept: 'application/json'
-        }
+        headers: buildCloudHeaders(config.anonKey, { Accept: 'application/json' })
       });
 
       if (!resp.ok) {
@@ -255,12 +261,10 @@
     try {
       const resp = await doFetch(endpoint, {
         method: 'POST',
-        headers: {
-          apikey: config.anonKey.trim(),
-          Authorization: `Bearer ${config.anonKey.trim()}`,
+        headers: buildCloudHeaders(config.anonKey, {
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates'
-        },
+        }),
         body: JSON.stringify(payload)
       });
 
