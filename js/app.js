@@ -8,6 +8,7 @@
   let activeProductCategory = 'Все';
   let productSearchQuery = '';
   let currentCake = null;
+  let hasUnsavedCalcChanges = false;
   let toastTimer = null;
   let cloudPushTimer = null;
   const cloudEnabled = Storage.isCloudConfigured(CloudConfig);
@@ -28,6 +29,7 @@
     setCloudBadge('syncing', '☁ Сохраняю...');
     clearTimeout(cloudPushTimer);
     cloudPushTimer = setTimeout(async () => {
+      cloudPushTimer = null;
       const res = await Storage.pushCloudState(CloudConfig, appState);
       if (res.ok) {
         setCloudBadge('synced', '☁ Синхронизировано');
@@ -44,15 +46,24 @@
       }
       return;
     }
+    if (cloudPushTimer) return;
 
     setCloudBadge('syncing', '☁ Обновляю...');
     const res = await Storage.fetchCloudState(CloudConfig);
     if (res.ok) {
       appState = res.state;
       Storage.saveState(appState);
-      const keepId = currentCake && currentCake.id;
-      const exists = keepId && appState.cakes.some((c) => c.id === keepId);
-      loadCakeIntoCalc(exists ? keepId : appState.cakes[0] ? appState.cakes[0].id : '');
+
+      if (hasUnsavedCalcChanges && !notifyUser) {
+        // Не стираем несохранённый расчёт пользователя — обновляем только цены и итоги
+        refreshAllVisibleRowCosts();
+        updateSummaryUI();
+      } else {
+        const keepId = currentCake && currentCake.id;
+        const exists = keepId && appState.cakes.some((c) => c.id === keepId);
+        loadCakeIntoCalc(exists ? keepId : appState.cakes[0] ? appState.cakes[0].id : '');
+      }
+
       if (activeTab === 'products') renderProductsTab();
       if (activeTab === 'cakes') renderCakesTab();
       setCloudBadge('synced', '☁ Синхронизировано');
@@ -181,6 +192,7 @@
   function loadCakeIntoCalc(cakeId) {
     const found = appState.cakes.find((c) => c.id === cakeId);
     currentCake = found ? clone(found) : createBlankCake();
+    hasUnsavedCalcChanges = false;
     renderCalcAll();
   }
 
@@ -499,6 +511,52 @@
     }
   }
 
+  function updateRowPackHint(row, item) {
+    const hintEl = row.querySelector('[data-role="pack-hint"]');
+    if (!hintEl) return;
+    let pt;
+    if (item.mode === 'custom') {
+      pt = Calc.calcPurchaseTotals({
+        packAmount: item.packAmount,
+        packUnit: item.packUnit || 'г',
+        packPrice: item.packPrice,
+        packsBought: item.packsBought
+      });
+    } else if (item.mode === 'catalog') {
+      const prod = findProduct(item.productId);
+      if (!prod) return;
+      pt = Calc.calcPurchaseTotals({
+        packAmount: prod.packAmount,
+        packUnit: prod.packUnit,
+        packPrice: prod.packPrice,
+        packsBought: item.packsBought
+      });
+    } else {
+      return;
+    }
+    if (pt.packs > 1) {
+      hintEl.textContent = `Итого куплено: ${pt.totalAmount} ${pt.unit} на ${Calc.formatMoney(pt.totalPrice)}`;
+      hintEl.classList.remove('hidden');
+    } else {
+      hintEl.textContent = '';
+      hintEl.classList.add('hidden');
+    }
+  }
+
+  function refreshAllVisibleRowCosts() {
+    document.querySelectorAll('.calc-inputs .item-row').forEach((r) => {
+      const lk = r.dataset.list;
+      const i = Number(r.dataset.idx);
+      const it = currentCake && currentCake[lk] && currentCake[lk][i];
+      if (!it) return;
+      const costEl = r.querySelector('[data-role="row-cost"]');
+      if (costEl) {
+        costEl.textContent = Calc.formatMoney(resolveItemCost(it));
+      }
+      updateRowPackHint(r, it);
+    });
+  }
+
   function renderCalcAll() {
     renderCakeSelector();
     renderCalcControls();
@@ -533,6 +591,7 @@
     }
 
     renderFillingChips();
+    hasUnsavedCalcChanges = true;
     renderItemList('baseItems', 'base-items-list', ['База', 'Молочка', 'Начинки и ягоды', 'Шоколад и орехи']);
     updateSummaryUI();
   }
@@ -554,6 +613,7 @@
       showToast(`Торт «${name}» сохранён в «Мои торты»`);
     }
 
+    hasUnsavedCalcChanges = false;
     persistState();
     renderCakeSelector();
   }
@@ -731,20 +791,24 @@
 
     $('calc-cake-name').addEventListener('input', (e) => {
       currentCake.name = e.target.value;
+      hasUnsavedCalcChanges = true;
     });
 
     $('calc-pricelist-input').addEventListener('input', (e) => {
       currentCake.priceListPerKg = Math.max(0, Calc.parseNum(e.target.value));
+      hasUnsavedCalcChanges = true;
       updateSummaryUI();
     });
 
     $('calc-weight-base').addEventListener('input', (e) => {
       currentCake.weightWithoutDecor = Math.max(0, Calc.parseNum(e.target.value));
+      hasUnsavedCalcChanges = true;
       updateSummaryUI();
     });
 
     $('calc-weight-total').addEventListener('input', (e) => {
       currentCake.weightWithDecor = Math.max(0, Calc.parseNum(e.target.value));
+      hasUnsavedCalcChanges = true;
       updateSummaryUI();
     });
 
@@ -771,6 +835,7 @@
         usedAmount: 100,
         usedUnit: first ? Calc.getCompatibleUnits(first.packUnit)[0] : 'г'
       });
+      hasUnsavedCalcChanges = true;
       renderItemList('baseItems', 'base-items-list', ['База', 'Молочка', 'Начинки и ягоды', 'Шоколад и орехи']);
       updateSummaryUI();
     });
@@ -791,6 +856,7 @@
 
     $('btn-add-decor-fixed').addEventListener('click', () => {
       currentCake.decorItems.push({ mode: 'fixed', name: '', fixedPrice: '' });
+      hasUnsavedCalcChanges = true;
       renderItemList('decorItems', 'decor-items-list', ['Декор', 'Начинки и ягоды', 'Шоколад и орехи']);
       updateSummaryUI();
     });
@@ -828,52 +894,6 @@
     });
 
     // Delegated item edits inside Calculator
-    function updateRowPackHint(row, item) {
-      const hintEl = row.querySelector('[data-role="pack-hint"]');
-      if (!hintEl) return;
-      let pt;
-      if (item.mode === 'custom') {
-        pt = Calc.calcPurchaseTotals({
-          packAmount: item.packAmount,
-          packUnit: item.packUnit || 'г',
-          packPrice: item.packPrice,
-          packsBought: item.packsBought
-        });
-      } else if (item.mode === 'catalog') {
-        const prod = findProduct(item.productId);
-        if (!prod) return;
-        pt = Calc.calcPurchaseTotals({
-          packAmount: prod.packAmount,
-          packUnit: prod.packUnit,
-          packPrice: prod.packPrice,
-          packsBought: item.packsBought
-        });
-      } else {
-        return;
-      }
-      if (pt.packs > 1) {
-        hintEl.textContent = `Итого куплено: ${pt.totalAmount} ${pt.unit} на ${Calc.formatMoney(pt.totalPrice)}`;
-        hintEl.classList.remove('hidden');
-      } else {
-        hintEl.textContent = '';
-        hintEl.classList.add('hidden');
-      }
-    }
-
-    function refreshAllVisibleRowCosts() {
-      document.querySelectorAll('.calc-inputs .item-row').forEach((r) => {
-        const lk = r.dataset.list;
-        const i = Number(r.dataset.idx);
-        const it = currentCake[lk] && currentCake[lk][i];
-        if (!it) return;
-        const costEl = r.querySelector('[data-role="row-cost"]');
-        if (costEl) {
-          costEl.textContent = Calc.formatMoney(resolveItemCost(it));
-        }
-        updateRowPackHint(r, it);
-      });
-    }
-
     function updateCatalogOptionLabels(prod) {
       const text = `${prod.name} (${prod.packAmount} ${prod.packUnit} — ${prod.packPrice} ₽)`;
       document
@@ -909,6 +929,7 @@
       if (!field) return;
 
       item[field] = e.target.value;
+      hasUnsavedCalcChanges = true;
 
       const costEl = row.querySelector('[data-role="row-cost"]');
       if (costEl) {
@@ -946,6 +967,7 @@
       if (!field) return;
 
       item[field] = e.target.value;
+      hasUnsavedCalcChanges = true;
 
       if (field === 'productId' || field === 'packUnit') {
         const refUnit =
@@ -1001,6 +1023,7 @@
         if (pt) {
           item.usedAmount = pt.totalAmount;
           item.usedUnit = pt.unit;
+          hasUnsavedCalcChanges = true;
           const usedInput = row.querySelector('[data-field="usedAmount"]');
           const unitSel = row.querySelector('[data-field="usedUnit"]');
           if (usedInput) usedInput.value = String(pt.totalAmount);
@@ -1018,6 +1041,7 @@
       const listKey = row.dataset.list;
       const idx = Number(row.dataset.idx);
       currentCake[listKey].splice(idx, 1);
+      hasUnsavedCalcChanges = true;
       const map = {
         baseItems: ['base-items-list', ['База', 'Молочка', 'Начинки и ягоды', 'Шоколад и орехи']],
         decorItems: ['decor-items-list', ['Декор', 'Начинки и ягоды', 'Шоколад и орехи']],
